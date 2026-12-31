@@ -1,0 +1,223 @@
+﻿<!DOCTYPE html>
+<html lang="zh-cn">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>文章页面</title>
+    <style>
+        .navbox {
+            width: 100%;
+            background-color: #F5F5DC;
+            padding: 20px 10px;
+            position: fixed;
+            top: 0px;
+            left: 0px;
+            z-index: 1000;
+            opacity: 1;
+        }
+
+        .bg_box {
+            width: 100%;
+            height: 100%;
+            position: fixed;
+            top: 69px;
+            left: 0px;
+            z-index: -1;
+            opacity: 0.2;
+        }
+
+        .bg_image {
+            width: 100%;
+        }
+
+        .whole_page {
+            top: 0px;
+            height: 2000px;
+        }
+
+        .nav-link {
+            color: #FF9933;
+            background-color: #f5f5dc;
+            padding: 8px 16px;
+            text-decoration: none;
+            border-radius: 4px;
+            top: 3px;
+            font-size: 20px;
+        }
+
+            .nav-link:hover {
+                background-color: #e6e6c8;
+                color: #E67300;
+            }
+
+        #post-list {
+            max-width: 1000px;
+            margin: 80px auto 15px;
+        }
+
+        .art-box {
+            background-color: rgba(255, 255, 255, 0.6);
+            padding: 20px;
+            line-height: 1.8;
+            color: #333;
+            border-radius: 10px;
+            border: 5px solid #FF9933;
+            margin-bottom: 20px;
+            position: relative;
+            z-index: 0;
+            display: flex;
+            align-items: flex-start;
+            gap: 20px;
+        }
+
+            .art-box img {
+                width: 240px;
+                height: 145px;
+                object-fit: cover;
+                border-radius: 8px;
+                flex-shrink: 0;
+            }
+
+            .art-box h2 {
+                font-size: 28px;
+                font-weight: 700;
+                color: #FF9933;
+                margin: 0 0 10px 0;
+                border-bottom: 2px solid #FF9933;
+                padding-bottom: 6px;
+            }
+
+                .art-box h2 a {
+                    color: inherit;
+                    text-decoration: none;
+                }
+
+                    .art-box h2 a:hover {
+                        color: #E67300;
+                    }
+
+            .art-box p {
+                font-size: 16px;
+                line-height: 1.8;
+                color: #333;
+                margin: 0;
+                text-align: justify;
+            }
+
+        #tag-bar {
+            max-width: 1000px;
+            margin: 80px auto 0;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .tag-btn {
+            padding: 6px 16px;
+            border: 1px solid #FF9933;
+            background: #fff;
+            color: #FF9933;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 15px;
+        }
+
+            .tag-btn:hover {
+                background: #f5f5dc;
+            }
+
+            .tag-btn.active {
+                background: #FF9933;
+                color: #fff;
+            }
+    </style>
+</head>
+<body>
+    <nav class="navbox">
+        <a href="index.html" class="nav-link">主页</a>
+        <a href="NotePage.html" class="nav-link">讲义</a>
+        <a href="ExercisePage.html" class="nav-link">练习</a>
+        <a href="ArtiPage.html" class="nav-link">文章</a>
+    </nav>
+
+    <div id="tag-bar"></div>
+    <div id="post-list"></div>
+
+    <div id="post-list"></div>
+
+    <div class="whole_page"></div>
+    <div class="bg_box">
+        <img src="./images/main_cover2.png" alt="封面" class="bg_image" />
+    </div>
+
+    <script>
+        const listEl = document.getElementById('post-list');
+        const tagBar = document.getElementById('tag-bar');
+
+        let allPosts = [];      // 存 { path, title, cover, intro, tags, el }
+        let activeTag = '全部';
+
+        fetch('posts.json')
+            .then(r => r.json())
+            .then(paths => Promise.all(paths.map(p =>
+                fetch(p).then(r => r.text()).then(html => ({ path: p, html }))
+            )))
+            .then(posts => {
+                posts.forEach(({ path, html }) => {
+                    const doc = new DOMParser().parseFromString(html, 'text/html');
+
+                    const title = doc.querySelector('.doc-title')?.textContent.trim() || '无标题';
+                    const coverEl = doc.querySelector('figure img');
+                    const coverSrc = coverEl ? coverEl.getAttribute('src') : '';
+                    const intro = doc.querySelector('figcaption')?.textContent.trim() || '';
+                    const tags = Array.from(doc.querySelectorAll('.doc-tags .tag'))
+                        .map(el => el.textContent.trim())
+                        .filter(Boolean);
+
+                    const coverUrl = coverSrc
+                        ? new URL(coverSrc, new URL(path, location.href)).href
+                        : '';
+
+                    const card = document.createElement('div');
+                    card.className = 'art-box';
+                    card.dataset.tags = tags.join(' ');
+                    card.innerHTML = `
+                <img src="${coverUrl}" alt="封面">
+                <div class="art-info">
+                    <h2><a href="${path}">${title}</a></h2>
+                    <p>${intro}</p>
+                </div>
+            `;
+                    listEl.appendChild(card);
+
+                    allPosts.push({ path, title, coverUrl, intro, tags, el: card });
+                });
+
+                // 收集所有标签
+                const tagSet = new Set();
+                allPosts.forEach(p => p.tags.forEach(t => tagSet.add(t)));
+                const tagList = ['全部', ...tagSet];
+
+                // 渲染标签栏
+                tagList.forEach(tag => {
+                    const btn = document.createElement('button');
+                    btn.className = 'tag-btn' + (tag === '全部' ? ' active' : '');
+                    btn.textContent = tag;
+                    btn.addEventListener('click', () => {
+                        activeTag = tag;
+                        document.querySelectorAll('.tag-btn').forEach(b => b.classList.remove('active'));
+                        btn.classList.add('active');
+                        allPosts.forEach(p => {
+                            const show = tag === '全部' || p.tags.includes(tag);
+                            p.el.style.display = show ? 'flex' : 'none';
+                        });
+                    });
+                    tagBar.appendChild(btn);
+                });
+            })
+            .catch(err => {
+                listEl.innerHTML = '<p style="text-align:center;color:#E67300;">加载失败：' + err.message + '</p>';
+            });
+    </script>
+</body>
+</html>
